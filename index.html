@@ -344,6 +344,7 @@
 <div id="toast-container"></div>
 
 <script src="/shopping-categories.js"></script>
+<script src="/directory-categories.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -561,11 +562,11 @@ const SECTIONS = {
   },
   'hidden-gems': {
     label: 'Hidden Gems', icon: '💎',
-    cats: ['Hidden Gem'],
+    cats: ['Hidden Spots', 'Secret Gardens', 'Unique Experiences', 'Hidden Neighbourhoods', 'Photo Spots'],
     fields: [
       { key: 'name', label: 'Name', type: 'text', required: true },
       { key: 'area', label: 'Area', type: 'text' },
-      { key: 'category', label: 'Category', type: 'text' },
+      { key: 'category', label: 'Category', type: 'select', optionsFrom: 'cats' },
       { key: 'description', label: 'Description', type: 'textarea' },
       { key: 'vibe', label: 'Vibe', type: 'text' },
       { key: 'bestTime', label: 'Best Time to Visit', type: 'text' },
@@ -577,7 +578,7 @@ const SECTIONS = {
   },
   theatre: {
     label: 'Theatre', icon: '🎭',
-    cats: ['Musical', 'Play'],
+    cats: ['Musical', 'Play', 'Family', 'Comedy', 'Dance', 'Opera', 'Concert', 'Entertainment', 'Christmas', 'Pantomime', 'Theatre Venues'],
     fields: [
       { key: 'name', label: 'Show Name', type: 'text', required: true },
       { key: 'category', label: 'Category', type: 'select', optionsFrom: 'cats' },
@@ -592,9 +593,11 @@ const SECTIONS = {
     ]
   },
   universities: {
-    label: 'Universities', icon: '🎓',
+    label: 'Universities & Campus Sites', icon: '🎓',
+    cats: ['University', 'College'],
     fields: [
-      { key: 'name', label: 'University Name', type: 'text', required: true },
+      { key: 'name', label: 'Site Name', type: 'text', required: true },
+      { key: 'category', label: 'Category', type: 'select', optionsFrom: 'cats' },
       { key: 'area', label: 'Area', type: 'text' },
       { key: 'description', label: 'Description', type: 'textarea' },
       { key: 'founded', label: 'Founded', type: 'text' },
@@ -637,7 +640,7 @@ const SECTIONS = {
   },
   food: {
     label: 'Food', icon: '🍽️',
-    cats: ['Restaurants', 'Coffee Shops', 'Local Spots', 'Halal Food'],
+    cats: ['Restaurants', 'Coffee Shops', 'Local Spots', 'Halal Food', 'Tea & Chai', 'Markets'],
     fields: [
       { key: 'name', label: 'Name', type: 'text', required: true },
       { key: 'category', label: 'Category', type: 'select', optionsFrom: 'cats' },
@@ -748,7 +751,7 @@ const SECTIONS = {
   },
   muslim: {
     label: 'Muslim Guide', icon: '🕌',
-    cats: ['Mosques', 'Halal Food', 'Prayer Rooms'],
+    cats: ['Mosques', 'Halal Food', 'Prayer Rooms', 'Islamic Sites'],
     fields: [
       { key: 'name', label: 'Name', type: 'text', required: true },
       { key: 'category', label: 'Category', type: 'select', optionsFrom: 'cats' },
@@ -777,7 +780,7 @@ const SECTIONS = {
   },
   hotels: {
     label: 'Hotels', icon: '🏨',
-    cats: ['5-star', '4-star', '3-star', 'Budget', 'Family', 'Spa', 'Luxury'],
+    cats: ['Hotels', '5-star', '4-star', '3-star', 'Budget', 'Family', 'Spa', 'Boutique', 'Luxury', 'Mid-range', 'Apart-hotel'],
     fields: [
       { key: 'name', label: 'Hotel Name', type: 'text', required: true },
       { key: 'category', label: 'Category', type: 'select', optionsFrom: 'cats' },
@@ -825,7 +828,7 @@ const SECTIONS = {
   },
   'hidden-gems': {
     label: 'Hidden Gems', icon: '💎',
-    cats: ['Hidden Spots', 'Secret Gardens', 'Unique Experiences', 'Hidden Neighbourhoods'],
+    cats: ['Hidden Spots', 'Secret Gardens', 'Unique Experiences', 'Hidden Neighbourhoods', 'Photo Spots'],
     fields: [
       { key: 'name', label: 'Name', type: 'text', required: true },
       { key: 'category', label: 'Category', type: 'select', optionsFrom: 'cats' },
@@ -1232,6 +1235,7 @@ function closeModal() {
 
 function renderModalFields(cfg, item) {
   if (currentSection === 'shopping') item = { ...item, shoppingCategory: TapShoppingCategories.categoryFor(item) };
+  if (item.category && currentSection !== 'shopping') item = { ...item, category: TapDirectoryCategories.categoriesFor(item, currentSection)[0] || item.category };
   const container = document.getElementById('modal-form-fields');
   window._galleryState = {};
   container.innerHTML = cfg.fields.map(f => {
@@ -1241,7 +1245,8 @@ function renderModalFields(cfg, item) {
       return `<div class="form-group"><label>${f.label}</label><textarea id="field-${f.key}">${esc(value)}</textarea></div>`;
     }
     if (f.type === 'select') {
-      const options = f.optionsFrom ? cfg[f.optionsFrom] : f.options;
+      const configured = (f.optionsFrom ? cfg[f.optionsFrom] : f.options) || [];
+      const options = value && !configured.includes(value) ? [...configured, value] : configured;
       return `<div class="form-group"><label>${f.label}</label><select id="field-${f.key}">
         <option value="">— Select —</option>
         ${options.map(o => `<option value="${esc(o)}" ${value === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
@@ -1483,6 +1488,7 @@ async function handleImageDrop(evt, key, zone) {
 
 // Firestore's single array-contains index supports category, one quick filter,
 // and prefix search together without loading a whole collection in the browser.
+const { categoriesFor } = TapDirectoryCategories;
 function normalize(value) {
   return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
@@ -1492,7 +1498,7 @@ function filtersFor(item, section) {
   const result = [];
   const fee = String(item.entryFee || '');
   if (section === 'places' || section === 'kids') {
-    if ((item.priceType === 'Free' || /^free(?: entry)?$/i.test(fee)) && !/£\s?\d/.test(fee)) result.push('free');
+    if ((item.priceType === 'Free' || /^free(?:\s|$)/i.test(fee)) && !/£\s?\d|paid|charges?|tickets? from|exhibition adult/i.test(fee)) result.push('free');
   }
   if (section === 'kids') {
     if (/museum|aquarium|indoor/i.test(item.category || '')) result.push('indoor');
@@ -1503,14 +1509,14 @@ function filtersFor(item, section) {
     if (item.priceRange === '£' || (item.tags || []).includes('cheap-eats')) result.push('cheap');
   }
   if (section === 'nightlife') {
-    if (/rooftop/i.test(item.category || '')) result.push('rooftop');
+    if (categoriesFor(item, section).includes('Rooftop Bars')) result.push('rooftop');
     if (item.openLate === true || /2[2-3]:00|midnight|late|24 hour/i.test(item.openingHours || '')) result.push('open-late');
   }
   return result;
 }
 
-function prefixesFor(item) {
-  const phrases = [item.name, item.area, item.location, item.category, item.cuisine, item.type]
+function prefixesFor(item, section) {
+  const phrases = [item.name, ...categoriesFor(item, section), item.area, item.location, item.category, item.cuisine, item.type]
     .map(normalize).filter(Boolean);
   const prefixes = new Set();
   for (const phrase of phrases) {
@@ -1520,27 +1526,29 @@ function prefixesFor(item) {
       }
     }
   }
-  return [...prefixes].slice(0, 140);
+  return [...prefixes].slice(0, 180);
 }
 
 function directoryKeys(item, section) {
-  const category = normalize(item.category || item.section || '');
+  const categories = categoriesFor(item, section).map(normalize);
   const filters = filtersFor(item, section);
   const keys = new Set();
+  for (const category of categories) keys.add(`c:${category}`);
   for (const filter of filters) {
     keys.add(`f:${filter}`);
-    if (category) keys.add(`cf:${category}:${filter}`);
+    for (const category of categories) keys.add(`cf:${category}:${filter}`);
   }
-  for (const prefix of prefixesFor(item)) {
+  for (const prefix of prefixesFor(item, section)) {
     keys.add(`q:${prefix}`);
-    if (category) keys.add(`cq:${category}:${prefix}`);
+    for (const category of categories) keys.add(`cq:${category}:${prefix}`);
     for (const filter of filters) {
       keys.add(`fq:${filter}:${prefix}`);
-      if (category) keys.add(`cfq:${category}:${filter}:${prefix}`);
+      for (const category of categories) keys.add(`cfq:${category}:${filter}:${prefix}`);
     }
   }
   return [...keys];
 }
+
 
 
 async function saveItem() {
@@ -1649,7 +1657,8 @@ async function saveItem() {
   }
 
   if (['places', 'food', 'nightlife', 'kids', 'hotels', 'shopping'].includes(currentSection)) {
-    data.directoryKeys = directoryKeys(data, currentSection);
+    const existing = (sectionItemsCache[currentSection] || []).find(item => item.id === currentEditId) || {};
+    data.directoryKeys = directoryKeys({ ...existing, ...data }, currentSection);
   }
 
   const col = getCollectionName(currentSection);
