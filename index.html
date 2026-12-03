@@ -582,6 +582,10 @@ const SECTIONS = {
     fields: [
       { key: 'name', label: 'Show Name', type: 'text', required: true },
       { key: 'category', label: 'Category', type: 'select', optionsFrom: 'cats' },
+      { key: 'productionStartDate', label: 'Run starts (YYYY-MM-DD, leave blank for venue cards)', type: 'text' },
+      { key: 'productionEndDate', label: 'Run ends (YYYY-MM-DD)', type: 'text' },
+      { key: 'bookingUrl', label: 'Official booking link', type: 'text' },
+      { key: 'sourceUrl', label: 'Official show or venue page', type: 'text' },
       { key: 'theatre', label: 'Theatre', type: 'text' },
       { key: 'area', label: 'Area', type: 'text' },
       { key: 'description', label: 'Description', type: 'textarea' },
@@ -916,6 +920,19 @@ const SECTIONS = {
     ]
   },
 };
+
+// Make photo attribution and illustrative labels editable in every card section.
+for (const cfg of Object.values(SECTIONS)) {
+  if (!cfg.fields.some(field => field.key === 'image')) continue;
+  const photoFields = [
+    { key: 'imageCredit', label: 'Photo author / credit', type: 'text' },
+    { key: 'imageSourceUrl', label: 'Photo source link', type: 'text' },
+    { key: 'imageLicense', label: 'Photo licence / permission', type: 'text' },
+    { key: 'imageLicenseUrl', label: 'Photo licence link', type: 'text' },
+    { key: 'imageIsIllustrative', label: 'Illustrative photo (does not show this venue)', type: 'checkbox' },
+  ];
+  cfg.fields.push(...photoFields.filter(field => !cfg.fields.some(existing => existing.key === field.key)));
+}
 
 let currentSection = null;
 let currentEditId = null;
@@ -1647,6 +1664,15 @@ async function saveItem() {
     if (!/^https:\/\/\S+$/i.test(data.sourceUrl || '') ||
         !Number.isFinite(checked) || checked > Date.now() || Date.now() - checked > 30 * 86400000) {
       showToast('Add an official source and a verification date within the last 30 days', 'error');
+      return;
+    }
+  }
+
+  if (currentSection === 'theatre') {
+    const validRunDate = value => !value || /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+    if (!validRunDate(data.productionStartDate) || !validRunDate(data.productionEndDate) ||
+        data.productionStartDate && data.productionEndDate && data.productionEndDate < data.productionStartDate) {
+      showToast('Use valid run dates in YYYY-MM-DD format, with the end after the start', 'error');
       return;
     }
   }
