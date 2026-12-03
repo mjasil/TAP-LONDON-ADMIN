@@ -343,6 +343,7 @@
 
 <div id="toast-container"></div>
 
+<script src="/shopping-categories.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -661,10 +662,10 @@ const SECTIONS = {
   },
   shopping: {
     label: 'Shopping', icon: '🛍️',
-    cats: ['Shopping Areas', 'Markets', 'Souvenir Shops'],
+    cats: TapShoppingCategories.categories,
     fields: [
       { key: 'name', label: 'Name', type: 'text', required: true },
-      { key: 'section', label: 'Category', type: 'select', optionsFrom: 'cats' },
+      { key: 'shoppingCategory', label: 'Category', type: 'select', optionsFrom: 'cats', required: true },
       { key: 'type', label: 'Type', type: 'text' },
       { key: 'location', label: 'Location / Area', type: 'text' },
       { key: 'openingHours', label: 'Opening Hours', type: 'text' },
@@ -1051,7 +1052,7 @@ function renderItemList(sec, items) {
       <img class="item-thumb" src="${item.image || ''}" loading="lazy" onerror="this.style.opacity=0.2" alt=""/>
       <div class="item-info">
         <div class="item-name">${esc(item.name || 'Untitled')}</div>
-        <div class="item-meta">${esc(item.category || item.section || item.sport || '')}${item.area ? ' · ' + esc(item.area) : ''}${sec === 'nightlife' ? ' · ' + esc(item.partnerConfirmed && ['TAP Partner','Event Partner'].includes(item.listingStatus) ? item.listingStatus : 'Listed') + ' · ' + esc(item.contactStatus || 'Not contacted') : ''}</div>
+        <div class="item-meta">${esc(sec === 'shopping' ? TapShoppingCategories.categoryFor(item) : (item.category || item.section || item.sport || ''))}${item.area ? ' · ' + esc(item.area) : ''}${sec === 'nightlife' ? ' · ' + esc(item.partnerConfirmed && ['TAP Partner','Event Partner'].includes(item.listingStatus) ? item.listingStatus : 'Listed') + ' · ' + esc(item.contactStatus || 'Not contacted') : ''}</div>
       </div>
       <div class="item-actions" style="position:relative;">
         <button class="icon-btn" onclick="openEditModal('${sec}','${item.id}')" title="Edit">✏️</button>
@@ -1190,7 +1191,7 @@ function filterList(sec, query) {
   const filtered = items.filter(item =>
     (item.name || '').toLowerCase().includes(q) ||
     (item.area || '').toLowerCase().includes(q) ||
-    (item.category || item.section || item.sport || '').toLowerCase().includes(q)
+    (sec === 'shopping' ? TapShoppingCategories.categoryFor(item) : (item.category || item.section || item.sport || '')).toLowerCase().includes(q)
   );
   renderItemList(sec, filtered);
 }
@@ -1230,6 +1231,7 @@ function closeModal() {
 }
 
 function renderModalFields(cfg, item) {
+  if (currentSection === 'shopping') item = { ...item, shoppingCategory: TapShoppingCategories.categoryFor(item) };
   const container = document.getElementById('modal-form-fields');
   window._galleryState = {};
   container.innerHTML = cfg.fields.map(f => {
@@ -1641,6 +1643,11 @@ async function saveItem() {
     }
   }
 
+  if (currentSection === 'shopping') {
+    data.category = data.shoppingCategory;
+    data.section = data.shoppingCategory;
+  }
+
   if (['places', 'food', 'nightlife', 'kids', 'hotels', 'shopping'].includes(currentSection)) {
     data.directoryKeys = directoryKeys(data, currentSection);
   }
@@ -1658,8 +1665,9 @@ async function saveItem() {
       writeAuditLog('create', currentSection, id, data.name, Object.keys(data));
       showToast('Added successfully', 'success');
     }
+    const savedSection = currentSection;
     closeModal();
-    loadSectionItems(currentSection);
+    loadSectionItems(savedSection);
     refreshStats();
   } catch (e) {
     showToast('Error saving: ' + e.message, 'error');
@@ -2266,3 +2274,4 @@ async function initAnalyticsPage() {
 
 </body>
 </html>
+
